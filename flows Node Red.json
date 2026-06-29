@@ -1,0 +1,903 @@
+[
+    {
+        "id": "f6f2187d.f17ca8",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "c49c7ff48aea6fe8",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "smartbottle/poc/volume",
+        "qos": "2",
+        "datatype": "utf8",
+        "broker": "b8460d6412985ba4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 220,
+        "wires": [
+            [
+                "92d6bc8a8025158e"
+            ]
+        ]
+    },
+    {
+        "id": "92d6bc8a8025158e",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "function 1",
+        "func": "let payload = msg.payload.toString().trim();\nlet data = {};\nlet parts = payload.split(\"|\");\n\nparts.forEach(part => {\n    let keyValue = part.split(\":\");\n    if (keyValue.length === 2) {\n        data[keyValue[0]] = parseFloat(keyValue[1]);\n    }\n});\n\n// Sortie 1 (Haut) -> Vers le Graphique (Consommation Journalière)\nlet msgGraph = { payload: data[\"TotalJournee\"] || 0 };\n\n// Sortie 2 (Bas) -> Vers le Calculateur Volume (La gorgée seule avec son étiquette)\nlet msgGorgee = { payload: data[\"Gorgee\"] || 0, topic: \"gorgee\" };\n\nreturn [msgGraph, msgGorgee];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 220,
+        "wires": [
+            [
+                "f585487be42bb521"
+            ],
+            [
+                "c2a5e7200f7fb1f3"
+            ]
+        ]
+    },
+    {
+        "id": "f585487be42bb521",
+        "type": "ui_chart",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "group": "075501738b61584c",
+        "order": 1,
+        "width": "6",
+        "height": "4",
+        "label": "Consommation Journalière",
+        "chartType": "line",
+        "legend": "false",
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "",
+        "dot": false,
+        "ymin": "",
+        "ymax": "",
+        "removeOlder": "4",
+        "removeOlderPoints": "",
+        "removeOlderUnit": "86400",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#1f77b4",
+            "#aec7e8",
+            "#ff7f0e",
+            "#2ca02c",
+            "#98df8a",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 660,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "4f496574fb819b39",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "smartbottle/poc/config",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "b8460d6412985ba4",
+        "x": 860,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "5fec2995d6f57ed0",
+        "type": "ui_text_input",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "label": "Configuration Name",
+        "tooltip": "",
+        "group": "543df2745b7c26c3",
+        "order": 4,
+        "width": "4",
+        "height": "1",
+        "passthru": true,
+        "mode": "text",
+        "delay": "0",
+        "topic": "nom_bouteille",
+        "sendOnBlur": true,
+        "className": "",
+        "topicType": "msg",
+        "x": 140,
+        "y": 780,
+        "wires": [
+            [
+                "87e750b5ed913d74",
+                "5c238398c87501ef"
+            ]
+        ]
+    },
+    {
+        "id": "bf305971b885b624",
+        "type": "ui_button",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "group": "fc2aa9a4449da5dc",
+        "order": 3,
+        "width": "6",
+        "height": "1",
+        "passthru": false,
+        "label": "Calibration",
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 150,
+        "y": 400,
+        "wires": [
+            [
+                "3bfcfccb8ddc49b6"
+            ]
+        ]
+    },
+    {
+        "id": "3bfcfccb8ddc49b6",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Bouton Calibration",
+        "func": "let calibActive = flow.get(\"calibration_en_cours\") || false;\n\n// 1. Protection si une calibration tourne déjà\nif (calibActive) {\n    let errorMsg = {\n        payload: `\n        <div style='background-color: #ffc107; padding: 15px; border-radius: 6px; font-family: sans-serif; color: #212529; box-shadow: 0 4px 6px rgba(0,0,0,0.15);'>\n            <h3 style='margin-top:0;'>⚠️ Calibration déjà active</h3>\n            <p style='margin-bottom:0;'>Vous êtes déjà dans le tunnel de configuration. Utilisez le bouton <b>CANCEL CREATION</b> si vous souhaitez tout annuler et recommencer.</p>\n        </div>`\n    };\n    return [null, errorMsg]; // Envoie l'alerte sur la sortie 2 (Notification)\n}\n\n// 2. Récupération du nom validé par ton bouton \"Name Confirmation\"\nlet nom = flow.get(\"nom_bouteille_valide\") || \"\";\n\nif (nom === \"\") {\n    let errorMsg = {\n        payload: `\n        <div style='background-color: #dc3545; padding: 18px; border-radius: 6px; font-family: sans-serif; color: white; box-shadow: 0 4px 6px rgba(0,0,0,0.15);'>\n            <h3 style='margin-top:0;'>⛔ Action Bloquée</h3>\n            <p style='margin-bottom:0;'>Veuillez d'abord <b>écrire un nom</b> dans le champ texte et appuyer sur le bouton pour <b>confirmé le nom</b>.</p>\n        </div>`\n    };\n    return [null, errorMsg];\n}\n\n// 3. Tout est OK : Génération de l'ID et envoi à l'Arduino\nlet id_unique = Math.floor(Math.random() * 9000) + 1000; \nmsg.payload = `CALIB_START:${nom}:${id_unique}`;\n\n// Nettoyage pour la prochaine fois\nflow.set(\"nom_bouteille_valide\", \"\");\nflow.set(\"temp_name\", \"\");\n\nreturn [msg, null]; // Envoie la commande sur la sortie 1 (MQTT)",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 400,
+        "wires": [
+            [
+                "4f496574fb819b39"
+            ],
+            [
+                "5bebe3763315304f"
+            ]
+        ]
+    },
+    {
+        "id": "87e750b5ed913d74",
+        "type": "change",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "temp_name",
+                "pt": "flow",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 464.3075714111328,
+        "y": 736.8090744018555,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "16dfa3090fdfc911",
+        "type": "ui_button",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "group": "fc2aa9a4449da5dc",
+        "order": 3,
+        "width": "3",
+        "height": "1",
+        "passthru": false,
+        "label": "Validate Weight",
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 160,
+        "y": 460,
+        "wires": [
+            [
+                "18f9f04250f7688f"
+            ]
+        ]
+    },
+    {
+        "id": "18f9f04250f7688f",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "function 3",
+        "func": "// On récupère le nombre entré dans la case\nlet poids = flow.get(\"temp_poids\") || 0;\n\n// On assemble la commande pour l'Arduino\nmsg.payload = \"SET_WEIGHT:\" + poids;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 460,
+        "wires": [
+            [
+                "a5aaf01239dfec01"
+            ]
+        ]
+    },
+    {
+        "id": "3e2489ad4b568069",
+        "type": "ui_button",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "group": "fc2aa9a4449da5dc",
+        "order": 3,
+        "width": "6",
+        "height": "1",
+        "passthru": false,
+        "label": "Start Drinking Test",
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "payload": "START_DRINK_TEST",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 170,
+        "y": 520,
+        "wires": [
+            [
+                "a5aaf01239dfec01"
+            ]
+        ]
+    },
+    {
+        "id": "426d5b6054df94f8",
+        "type": "ui_button",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "group": "fc2aa9a4449da5dc",
+        "order": 3,
+        "width": "3",
+        "height": "1",
+        "passthru": false,
+        "label": "Validate mL",
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 150,
+        "y": 580,
+        "wires": [
+            [
+                "dca3cd61ff5db35f"
+            ]
+        ]
+    },
+    {
+        "id": "dca3cd61ff5db35f",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "function 4",
+        "func": "// On récupère le nombre entré dans la case\nlet ml = flow.get(\"temp_ml\") || 0;\n\n// On assemble la commande pour l'Arduino\nmsg.payload = \"SET_DRANK_ML:\" + ml;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 580,
+        "wires": [
+            [
+                "a5aaf01239dfec01"
+            ]
+        ]
+    },
+    {
+        "id": "45a825c00e9a2b2c",
+        "type": "ui_text_input",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "label": "Weight in g",
+        "tooltip": "",
+        "group": "543df2745b7c26c3",
+        "order": 13,
+        "width": "3",
+        "height": "1",
+        "passthru": true,
+        "mode": "number",
+        "delay": "0",
+        "topic": "topic",
+        "sendOnBlur": true,
+        "className": "",
+        "topicType": "msg",
+        "x": 110,
+        "y": 640,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "850562b82fc251fe",
+        "type": "ui_text_input",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "label": "Water Drinked in mL",
+        "tooltip": "",
+        "group": "543df2745b7c26c3",
+        "order": 12,
+        "width": "3",
+        "height": "1",
+        "passthru": true,
+        "mode": "number",
+        "delay": "0",
+        "topic": "topic",
+        "sendOnBlur": true,
+        "className": "",
+        "topicType": "msg",
+        "x": 140,
+        "y": 680,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c7ab1deccd002854",
+        "type": "ui_dropdown",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "label": "Profils",
+        "tooltip": "",
+        "place": "Select option",
+        "group": "543df2745b7c26c3",
+        "order": 10,
+        "width": "6",
+        "height": "1",
+        "passthru": false,
+        "multiple": false,
+        "options": [],
+        "payload": "",
+        "topic": "payload",
+        "topicType": "msg",
+        "className": "",
+        "x": 690,
+        "y": 1100,
+        "wires": [
+            [
+                "dab85e6cd74c8368",
+                "de61e6b709ebf190",
+                "c2a5e7200f7fb1f3"
+            ]
+        ]
+    },
+    {
+        "id": "5138fabe3bfa2516",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Etat",
+        "func": "let statut = msg.payload.toString().trim();\nlet message = \"\";\nlet couleur = \"#17a2b8\"; \nlet texteCouleur = \"#ffffff\"; \n\nif (statut === \"WAITING_EMPTY_WEIGHT\") {\n    flow.set(\"calibration_en_cours\", true); // 🔓 Ouvre le filtre pour les boutons\n    message = \"<h3 style='color:white; margin-top:0;'>Étape 1 : Poids à vide</h3><p style='margin-bottom:0;'>Posez votre gourde <b>VIDE</b> sur la balance, puis entrez son poids dans le champ dédié.</p>\";\n    couleur = \"#0056b3\"; \n} \nelse if (statut === \"WAITING_FULL_WEIGHT\") {\n    flow.set(\"calibration_en_cours\", true);\n    message = \"<h3 style='color:white; margin-top:0;'>Étape 2 : Poids pleine</h3><p style='margin-bottom:0;'>Remplissez la gourde <b>AU MAXIMUM</b>, posez-la sur la balance, puis entrez son poids.</p>\";\n    couleur = \"#117a8b\"; \n} \nelse if (statut.startsWith(\"READY_TEST:\")) {\n    flow.set(\"calibration_en_cours\", true);\n    let secondes = statut.split(\":\")[1];\n    message = `<h3 style='color:#212529; margin-top:0;'>Étape 3 : Test de gorgée</h3><p style='color:#212529; margin-bottom:0;'>Préparez-vous à boire normalement pendant <b>${secondes} secondes</b>.<br>Cliquez sur le bouton <b>\"DÉMARRER LE TEST\"</b> dès que vous commencez à boire.</p>`;\n    couleur = \"#ffc107\"; \n    texteCouleur = \"#212529\"; \n} \nelse if (statut === \"DRINKING_TEST_NOW\") {\n    flow.set(\"calibration_en_cours\", true);\n    message = \"<h3 style='color:white; margin-top:0;'>🚨 BUVEZ, BUVEZ ! 🚨</h3><p style='color:white; margin-bottom:0;'>Buvez de manière constante sans vous arrêter jusqu'à ce que le signal change !</p>\";\n    couleur = \"#bd2130\"; \n} \nelse if (statut === \"WAITING_ML_INPUT\") {\n    flow.set(\"calibration_en_cours\", true);\n    message = \"<h3 style='color:white; margin-top:0;'>Étape 4 : Quantité bue</h3><p style='margin-bottom:0;'>Repesez la gourde (ou mesurez l'eau restante). Entrez précisément la <b>quantité bue en ml</b> pour calibrer le débit.</p>\";\n    couleur = \"#563d7c\"; \n} \nelse if (statut === \"CALIB_CANCELLED\" || statut === \"IDLE\") {\n    flow.set(\"calibration_en_cours\", false); // 🔒 Ferme le filtre\n    message = \"<h3 style='color:white; margin-top:0;'>❌ Configuration annulée</h3><p style='margin-bottom:0;'>La création du profil a été interrompue. La gourde est repassée en mode de fonctionnement normal.</p>\";\n    couleur = \"#5a6268\"; \n} \nelse if (statut.startsWith(\"CALIB_DONE:\")) {\n    flow.set(\"calibration_en_cours\", false); // 🔒 Ferme le filtre\n    let debit = statut.split(\":\")[1];\n    message = `<h3 style='color:white; margin-top:0;'>✅ Configuration Réussie !</h3><p style='margin-bottom:0;'>Le profil a été enregistré dans la mémoire Flash de l'Arduino.<br>Débit moyen calculé : <b>${debit} ml/sec</b>.</p>`;\n    couleur = \"#1e7e34\"; \n} \nelse {\n    return null; \n}\n\nmsg.payload = `\n<div style='background-color: ${couleur}; padding: 18px; border-radius: 6px; font-family: sans-serif; color: ${texteCouleur}; box-shadow: 0 4px 6px rgba(0,0,0,0.15); line-height: 1.5;'>\n    ${message}\n</div>`;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 484.3075714111328,
+        "y": 836.8090744018555,
+        "wires": [
+            [
+                "5bebe3763315304f"
+            ]
+        ]
+    },
+    {
+        "id": "5bebe3763315304f",
+        "type": "ui_toast",
+        "z": "f6f2187d.f17ca8",
+        "position": "bottom left",
+        "displayTime": "540",
+        "highlight": "msg.topic",
+        "sendall": true,
+        "outputs": 0,
+        "ok": "OK",
+        "cancel": "",
+        "raw": true,
+        "className": "",
+        "topic": "",
+        "name": "",
+        "x": 860,
+        "y": 800,
+        "wires": []
+    },
+    {
+        "id": "9dd84dda550258ec",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "smartbottle/poc/liste_profils",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "b8460d6412985ba4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 1100,
+        "wires": [
+            [
+                "bbf0ee2bb1e8b556"
+            ]
+        ]
+    },
+    {
+        "id": "bbf0ee2bb1e8b556",
+        "type": "json",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 350,
+        "y": 1100,
+        "wires": [
+            [
+                "b7065d366e13c34a",
+                "a7076b27542b9ca3",
+                "c2a5e7200f7fb1f3"
+            ]
+        ]
+    },
+    {
+        "id": "b7065d366e13c34a",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Menu Generator",
+        "func": "let profils = msg.payload;\nlet options = [];\nflow.set(\"profils_weights\", msg.payload);\n\n// 1. SÉCURITÉ : Conversion du texte brut (String) en Objet JavaScript\nif (typeof profils === \"string\") {\n    try {\n        profils = JSON.parse(profils);\n    } catch(e) {\n        node.error(\"Le payload MQTT n'est pas un JSON valide : \" + e.message);\n        return null;\n    }\n}\n\n// 2. Traitement et formatage pour le Dropdown historique de Node-RED\nif (profils && typeof profils === \"object\") {\n    let keys = Object.keys(profils).sort();\n    \n    for (let key of keys) {\n        if (profils[key] && profils[key].nom) {\n            let id_p = key.includes(\"_\") ? key.split(\"_\")[1] : key;\n            \n            // FORMAT ATTENDU : { \"Nom Affiché\": \"Valeur Renvoyée\" }\n            let optionFormat = {};\n            optionFormat[profils[key].nom] = \"SWITCH:\" + id_p;\n            \n            options.push(optionFormat);\n        }\n    }\n}\n\n// 3. Transmission au nœud bleu\nmsg.options = options;\nmsg.payload = \"\"; // On garde le payload vide pour éviter les conflits\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 1100,
+        "wires": [
+            [
+                "c7ab1deccd002854",
+                "fcbf6d9689a1689b"
+            ]
+        ]
+    },
+    {
+        "id": "a7076b27542b9ca3",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 1",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 480,
+        "y": 1020,
+        "wires": []
+    },
+    {
+        "id": "dab85e6cd74c8368",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 2",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 900,
+        "y": 1120,
+        "wires": []
+    },
+    {
+        "id": "fcbf6d9689a1689b",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 3",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 1020,
+        "wires": []
+    },
+    {
+        "id": "de61e6b709ebf190",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "smartbottle/poc/config",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "b8460d6412985ba4",
+        "x": 920,
+        "y": 1180,
+        "wires": []
+    },
+    {
+        "id": "ddda0e91fc9d549b",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "smartbottle/poc/status",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "b8460d6412985ba4",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 254.3075714111328,
+        "y": 836.8090744018555,
+        "wires": [
+            [
+                "5138fabe3bfa2516",
+                "9d87b805b471a9eb"
+            ]
+        ]
+    },
+    {
+        "id": "398ff48959701655",
+        "type": "ui_button",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "group": "fc2aa9a4449da5dc",
+        "order": 13,
+        "width": "6",
+        "height": "1",
+        "passthru": false,
+        "label": "Cancel Creation",
+        "tooltip": "Interrompre la calibration en cours",
+        "color": "",
+        "bgcolor": "#dc3545",
+        "className": "",
+        "icon": "",
+        "payload": "CANCEL",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 120,
+        "y": 960,
+        "wires": [
+            [
+                "ed31175e4572db6a"
+            ]
+        ]
+    },
+    {
+        "id": "ed31175e4572db6a",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "smartbottle/poc/config",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "b8460d6412985ba4",
+        "x": 340,
+        "y": 960,
+        "wires": []
+    },
+    {
+        "id": "5c238398c87501ef",
+        "type": "ui_button",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "group": "543df2745b7c26c3",
+        "order": 12,
+        "width": "2",
+        "height": "1",
+        "passthru": false,
+        "label": "Name Confirmation",
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 390,
+        "y": 780,
+        "wires": [
+            [
+                "e46ef53be8e356e6"
+            ]
+        ]
+    },
+    {
+        "id": "e46ef53be8e356e6",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Name validation",
+        "func": "// On récupère le nom temporaire écrit par l'utilisateur\nlet nom = flow.get(\"temp_name\") || \"\";\nnom = nom.trim();\n\n// Sécurité : si le champ est vide\nif (nom === \"\") {\n    msg.payload = `\n    <div style='background-color: #dc3545; padding: 15px; border-radius: 6px; color: white; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.15);'>\n        <h3 style='margin-top:0;'>⚠️ Erreur de saisie</h3>\n        <p style='margin-bottom:0;'>Le nom ne peut pas être vide. Veuillez écrire un nom avant de confirmer.</p>\n    </div>`;\n    return msg;\n}\n\n// On fige le nom dans la variable officielle de calibration\nflow.set(\"nom_bouteille_valide\", nom);\n\n// Message de succès vert\nmsg.payload = `\n<div style='background-color: #28a745; padding: 15px; border-radius: 6px; color: white; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.15);'>\n    <h3 style='margin-top:0;'>✅ Nom Enregistré</h3>\n    <p style='margin-bottom:0;'>Le profil s'appellera : <b>\"${nom}\"</b>.<br>Vous pouvez maintenant cliquer sur le bouton <b>Lancer la Calibration</b>.</p>\n</div>`;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 780,
+        "wires": [
+            [
+                "5bebe3763315304f"
+            ]
+        ]
+    },
+    {
+        "id": "a5aaf01239dfec01",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Filtre Sécurité",
+        "func": "let calibActive = flow.get(\"calibration_en_cours\") || false;\n\nif (!calibActive) {\n    // ❌ CAS ERREUR : Bloqué !\n    let errorMsg = {\n        payload: `\n        <div style='background-color: #dc3545; padding: 15px; border-radius: 6px; font-family: sans-serif; color: white; box-shadow: 0 4px 6px rgba(0,0,0,0.15);'>\n            <h3 style='margin-top:0;'>⛔ Action Bloquée</h3>\n            <p style='margin-bottom:0;'>Impossible d'exécuter cette action. Aucune calibration n'est active. Veuillez d'abord cliquer sur le bouton <b>CALIBRATION</b>.</p>\n        </div>`\n    };\n    return [null, errorMsg]; // Envoie l'erreur sur la sortie du bas\n}\n\n// ✅ CAS SUCCÈS : On laisse passer le message original\nreturn [msg, null]; // Envoie le message normal sur la sortie du haut",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 520,
+        "wires": [
+            [
+                "4f496574fb819b39"
+            ],
+            [
+                "5bebe3763315304f"
+            ]
+        ]
+    },
+    {
+        "id": "9d87b805b471a9eb",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "filtrer profil actif",
+        "func": "let payload = msg.payload.toString().trim();\n\n// Si le message commence par CURRENT_PROFILE:, on extrait le nom\nif (payload.startsWith(\"CURRENT_PROFILE:\")) {\n    let nomProfil = payload.split(\":\")[1];\n    msg.payload = `<span style='color: #0080ff; font-weight: bold; font-size: 1.2em;'>${nomProfil}</span>`;\n    return msg;\n}\n\n// Sinon, on ignore le message (ce sont les messages de calibration)\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 880,
+        "wires": [
+            [
+                "7687d510d660dd2e"
+            ]
+        ]
+    },
+    {
+        "id": "7687d510d660dd2e",
+        "type": "ui_text",
+        "z": "f6f2187d.f17ca8",
+        "group": "543df2745b7c26c3",
+        "order": 2,
+        "width": "6",
+        "height": "1",
+        "name": "",
+        "label": "Active : ",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 700,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "5b600faddee39977",
+        "type": "ui_template",
+        "z": "f6f2187d.f17ca8",
+        "group": "075501738b61584c",
+        "name": "",
+        "order": 1,
+        "width": "6",
+        "height": "4",
+        "format": "<div style=\"text-align: center; padding: 10px; font-family: sans-serif;\">\n    <div style=\"font-size: 1.2em; color: #666; margin-bottom: 15px; font-weight: 500;\">\n        Eau dans la bouteille\n    </div>\n\n    <div\n        style=\"width: 80%; background-color: #e2e8f0; height: 25px; border-radius: 12px; margin: 0 auto; overflow: hidden; position: relative; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);\">\n        <div style=\"background-color: #0080ff; height: 100%; transition: width 0.4s ease-out;\"\n            ng-style=\"{'width': ((msg.payload.actuel != null ? msg.payload.actuel : 1000) / (msg.payload.max || 1000) * 100) + '%'}\">\n        </div>\n    </div>\n\n    <div style=\"font-size: 2.2em; font-weight: bold; color: #2d3748; margin-top: 15px;\">\n        {{msg.payload.actuel != null ? msg.payload.actuel : 1000}}\n        <span style=\"font-size: 0.5em; color: #718096; font-weight: normal;\">mL</span>\n    </div>\n\n    <div\n        style=\"display: flex; justify-content: space-between; width: 80%; margin: 5px auto 0 auto; color: #a0aec0; font-size: 0.9em; font-weight: 500;\">\n        <span>0 mL</span>\n        <span>{{msg.payload.max != null ? msg.payload.max : 1000}} mL</span>\n    </div>\n</div>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 1280,
+        "y": 580,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c2a5e7200f7fb1f3",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Calculateur Volume",
+        "func": "let payload = msg.payload;\n\n// 1. RÉCEPTION DE LA LISTE DES PROFILS (Vient du nœud JSON jaune)\nif (typeof payload === \"string\" && payload.includes(\"profil_1\")) {\n    try {\n        let obj = JSON.parse(payload);\n        flow.set(\"profils_weights\", obj);\n        return null; // On stocke et on arrête\n    } catch(e) {\n        // Si c'est déjà un objet par magie\n    }\n}\nif (payload && typeof payload === \"object\" && !payload.hasOwnProperty(\"actuel\") && !payload.hasOwnProperty(\"SWITCH\")) {\n    flow.set(\"profils_weights\", payload);\n    return null;\n}\n\n// Initialisation des variables globales de stockage\nlet volumeMax = flow.get(\"volume_max\") || 1000;\nlet volumeActuel = flow.get(\"volume_actuel\");\nif (volumeActuel === undefined) {\n    volumeActuel = volumeMax;\n    flow.set(\"volume_actuel\", volumeActuel);\n}\n\n// 2. CHANGEMENT DE PROFIL (Vient du Dropdown)\nif (typeof payload === \"string\" && payload.includes(\"SWITCH\")) {\n    let id = payload.split(\":\")[1] || payload;\n    id = id.replace(/^\\D+/g, ''); // On garde uniquement l'ID (ex: 1565)\n    \n    // Récupération de la liste des profils\n    let profils = flow.get(\"profils_weights\") || {};\n    if (typeof profils === \"string\") {\n        try { profils = JSON.parse(profils); } catch(e) {}\n    }\n    \n    let key = \"profil_\" + id;\n    \n    if (profils[key]) {\n        let pleine = parseFloat(profils[key].poids_pleine || 1300);\n        let vide = parseFloat(profils[key].poids_vide || 300);\n        volumeMax = pleine - vide; // 674 - 174 = 500 mL !\n    } else {\n        // Secours\n        if (id === \"1\") volumeMax = 1000;\n        else if (id === \"2\") volumeMax = 500;\n        else volumeMax = 1000;\n    }\n    \n    flow.set(\"volume_max\", volumeMax);\n    flow.set(\"volume_actuel\", volumeMax);\n    flow.set(\"en_recharge\", false);\n    \n    msg.payload = { actuel: volumeMax, max: volumeMax };\n    return msg;\n}\n\n// 3. RÉCEPTION DE LA GORGÉE (Vient de la sortie 1 de function 1)\n// On gère si la valeur arrive sous forme de texte ou de nombre brut\nlet valeurGorgee = parseFloat(payload);\n\nif (!isNaN(valeurGorgee) && typeof payload !== \"object\") {\n    // Si la valeur reçue est supérieure à 150, c'est un ID de switch perdu ou un résidu, on ignore\n    if (valeurGorgee > 150) return null;\n    if (flow.get(\"en_recharge\") === true) return null;\n    \n    volumeActuel = volumeActuel - valeurGorgee;\n    \n    if (volumeActuel <= 0) {\n        volumeActuel = 0;\n        flow.set(\"volume_actuel\", 0);\n        flow.set(\"en_recharge\", true);\n        \n        node.send({ payload: { actuel: 0, max: volumeMax } });\n        \n        setTimeout(function() {\n            let max = flow.get(\"volume_max\") || 1000;\n            flow.set(\"volume_actuel\", max);\n            flow.set(\"en_recharge\", false);\n            \n            node.send({ payload: { actuel: max, max: max } });\n        }, 3000); // 3 secondes de reset\n        \n        return null;\n    } else {\n        flow.set(\"volume_actuel\", volumeActuel);\n        msg.payload = { actuel: Math.round(volumeActuel), max: volumeMax };\n        return msg;\n    }\n}\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1050,
+        "y": 580,
+        "wires": [
+            [
+                "5b600faddee39977",
+                "7ee6dc0e347489f8"
+            ]
+        ]
+    },
+    {
+        "id": "7ee6dc0e347489f8",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 4",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1240,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "b8460d6412985ba4",
+        "type": "mqtt-broker",
+        "name": "SmartBottle",
+        "broker": "10.220.237.5",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "075501738b61584c",
+        "type": "ui_group",
+        "name": "Graph",
+        "tab": "ed02fc998bea3114",
+        "order": 1,
+        "disp": true,
+        "width": "12",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "543df2745b7c26c3",
+        "type": "ui_group",
+        "name": "Profil",
+        "tab": "ed02fc998bea3114",
+        "order": 1,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "fc2aa9a4449da5dc",
+        "type": "ui_group",
+        "name": "Calibration",
+        "tab": "ed02fc998bea3114",
+        "order": 1,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "ed02fc998bea3114",
+        "type": "ui_tab",
+        "name": "Actif",
+        "icon": "dashboard",
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "6d9ae2799d9af375",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6"
+        }
+    }
+]
