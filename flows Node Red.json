@@ -360,7 +360,9 @@
         "x": 110,
         "y": 640,
         "wires": [
-            []
+            [
+                "6677096cd570b046"
+            ]
         ]
     },
     {
@@ -384,7 +386,9 @@
         "x": 140,
         "y": 680,
         "wires": [
-            []
+            [
+                "5ba45b42cc07a648"
+            ]
         ]
     },
     {
@@ -821,10 +825,60 @@
         "wires": []
     },
     {
+        "id": "6677096cd570b046",
+        "type": "change",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "temp_poids",
+                "pt": "flow",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 340,
+        "y": 640,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5ba45b42cc07a648",
+        "type": "change",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "temp_ml",
+                "pt": "flow",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 380,
+        "y": 680,
+        "wires": [
+            []
+        ]
+    },
+    {
         "id": "b8460d6412985ba4",
         "type": "mqtt-broker",
         "name": "SmartBottle",
-        "broker": "10.220.237.5",
+        "broker": "10.224.68.5",
         "port": 1883,
         "clientid": "",
         "autoConnect": true,
@@ -893,7 +947,7 @@
         "hidden": false
     },
     {
-        "id": "6d9ae2799d9af375",
+        "id": "7395fe7b60794f4a",
         "type": "global-config",
         "env": [],
         "modules": {

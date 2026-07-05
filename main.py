@@ -8,15 +8,15 @@ from lsm6dsox import LSM6DSOX
 from umqtt.simple import MQTTClient
 
 # --- CONFIGURATION RESEAU & MQTT ---
-WIFI_SSID = "Elsword " 
-WIFI_PASSWORD = "TaMamanLePuding"
+WIFI_SSID = "Ton_Nom_de_WiFi "  # 👈 REMPLACE PAR LE NOM DE TON RESEAU !" (et oui l'espace a la fin est important)
+WIFI_PASSWORD = "password_wifi"  # 👈 REMPLACE PAR LE MOT DE PASSE DE TON RESEAU !
 
-MQTT_BROKER = "10.224.68.5"  # 👈 IP mise à jour selon tes logs !
+MQTT_BROKER = "10.224.XX.XX"  # 👈 REMPLACE PAR LA VRAIE IP DE TON PC !
 MQTT_PORT = 1883
 MQTT_TOPIC_VOLUME = "smartbottle/poc/volume"
 MQTT_TOPIC_STATUT = "smartbottle/poc/status"
 MQTT_TOPIC_CONFIG = "smartbottle/poc/config"
-MQTT_CLIENT_ID = "Arduino_RP2040_Bottle_1"
+MQTT_CLIENT_ID = "Arduino_RP2040_Bottle_TEST_99" # ID rafraîchi pour éviter les conflits
 
 # --- INITIALISATION MATERIELLE ---
 print("Initialisation electrique en cours...")
@@ -144,25 +144,44 @@ def reception_message_mqtt(topic, msg):
             temps_debut_calib_etape = time.ticks_ms()
             client.publish(MQTT_TOPIC_STATUT, b"DRINKING_TEST_NOW")
             
+        # 👇 BLOC DE CALIBRATION SECURISE CONTRE LE BUG DU 0 ML/S 👇
         elif payload.startswith("SET_DRANK_ML:") and etape_calibration == 5:
-            ml_bus = float(payload.split(":")[1])
-            debits_calcules.append(ml_bus / durees_calib[index_duree])
-            
-            index_duree += 1
-            if index_duree < len(durees_calib):
-                etape_calibration = 3
-                client.publish(MQTT_TOPIC_STATUT, f"READY_TEST:{durees_calib[index_duree]}".encode())
-            else:
-                data = charger_tous_les_profiles()
-                p_actif = data["profil_actif"]
-                debit_moyen = sum(debits_calcules) / len(debits_calcules)
-                data["profils"][p_actif]["debit_ml_par_sec"] = debit_moyen
-                sauvegarder_tout(data)
-                
-                en_cours_de_calibration = False
-                etape_calibration = 0
-                appliquer_profil_actif()
-                client.publish(MQTT_TOPIC_STATUT, f"CALIB_DONE:{debit_moyen:.2f}".encode())
+            try:
+                raw = payload.split(":")[1].strip()
+                ml_bus = float(raw)
+
+                # Valeur invalide → on rejette et on redemande, sans bloquer la calibration
+                if ml_bus <= 0:
+                    print(f"[CALIB] ⚠️ Volume invalide reçu ({ml_bus} mL), saisie ignorée.")
+                    client.publish(MQTT_TOPIC_STATUT, b"INVALID_ML_INPUT")
+                    # On reste en étape 5, Node-RED doit renvoyer une valeur correcte
+                    return
+
+                duree_test = durees_calib[index_duree]
+                debit_etape = ml_bus / duree_test
+                debits_calcules.append(debit_etape)
+                print(f"[CALIB] Étape {index_duree+1} : {ml_bus} mL en {duree_test}s → {debit_etape:.2f} mL/s")
+
+                index_duree += 1
+                if index_duree < len(durees_calib):
+                    etape_calibration = 3
+                    client.publish(MQTT_TOPIC_STATUT, f"READY_TEST:{durees_calib[index_duree]}".encode())
+                else:
+                    data = charger_tous_les_profiles()
+                    p_actif = data["profil_actif"]
+                    debit_moyen = sum(debits_calcules) / len(debits_calcules)
+                    data["profils"][p_actif]["debit_ml_par_sec"] = debit_moyen
+                    sauvegarder_tout(data)
+
+                    en_cours_de_calibration = False
+                    etape_calibration = 0
+                    appliquer_profil_actif()
+                    client.publish(MQTT_TOPIC_STATUT, f"CALIB_DONE:{debit_moyen:.2f}".encode())
+
+            except ValueError as e:
+                print(f"[CALIB] ⚠️ Valeur non parseable : '{payload}' → {e}")
+                client.publish(MQTT_TOPIC_STATUT, b"INVALID_ML_INPUT")
+                # Même chose : on reste en étape 5 et on attend une nouvelle saisie
                 
         elif payload == "CANCEL":
             en_cours_de_calibration = False
@@ -239,6 +258,7 @@ print("Pose la bouteille à plat ou incline-la pour tester.\n")
 
 # --- BOUCLE PRINCIPALE ---
 while True:
+    # 1. GESTION DES MESSAGES ET TIMER MQTT (Si connecte)
     if wifi_ok and client is not None:
         try: 
             client.check_msg()
@@ -260,12 +280,14 @@ while True:
             client = None
             dernier_essai_mqtt = time.ticks_ms()
 
+    # 2. STRATÉGIE DE RECONNEXION NON-BLOQUANTE (Toutes les 5s)
     elif wifi_ok and client is None:
         if time.ticks_diff(time.ticks_ms(), dernier_essai_mqtt) >= 5000:
             print("[MQTT] Reconnexion automatique au broker...")
             connecter_mqtt()
             dernier_essai_mqtt = time.ticks_ms()
             
+    # 3. LOGIQUE PHYSIQUE (S'exécute toujours en continu)
     angle = obtenir_angle()
     
     if en_cours_de_calibration and etape_calibration == 4:
